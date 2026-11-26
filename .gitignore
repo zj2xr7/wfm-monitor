@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+
+# Environment & local secrets
+.env
+.env.local
+.env.*.local
+
+# Runtime state & cache (contains user Telegram token & monitor state)
+data/*.json
+data/*.tmp
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

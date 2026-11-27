@@ -1,7 +1,8 @@
+import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { PublicAppState, SseEventPayload } from '../../shared/types';
 import { api } from './api';
-import { AddItemBar } from './components/AddItemBar';
+import { AddItemModal } from './components/AddItemModal';
 import { Header } from './components/Header';
 import { NotificationFeed } from './components/NotificationFeed';
 import { SettingsModal } from './components/SettingsModal';
@@ -10,6 +11,7 @@ import { WatchItemCard } from './components/WatchItemCard';
 export default function App() {
   const [state, setState] = useState<PublicAppState | null>(null);
   const [connected, setConnected] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [refreshingAll, setRefreshingAll] = useState(false);
 
@@ -77,15 +79,14 @@ export default function App() {
         settings={state?.settings ?? null}
         catalog={state?.catalog ?? null}
         refreshingAll={refreshingAll}
+        onOpenAddModal={() => setAddModalOpen(true)}
         onRefreshAll={() => void handleRefreshAll()}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 
-      <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8">
-        <AddItemBar onAdded={() => {}} />
-
+      <main className="mx-auto max-w-6xl px-5 py-6 sm:px-8">
         {/* Subtle overview strip */}
-        <div className="mt-6 mb-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#8A8A85]">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#8A8A85]">
           <div className="flex items-center gap-4">
             <span>
               监控物品 <strong className="font-mono font-semibold text-[#141413]">{watchlist.length}</strong>
@@ -115,9 +116,17 @@ export default function App() {
                   监控列表为空
                 </p>
                 <p className="mx-auto mt-1.5 max-w-md text-[13px] leading-relaxed text-[#8A8A85]">
-                  在上方搜索任意物品（例如 <span className="font-medium text-[#141413]">Equinox Prime 一套</span>）并设定白金基准价。
-                  一旦出现低于或等于基准价的在线卖家（含同价不同卖家），将自动通过 Telegram 推送带购买密语的通知，并在卖家下线时静默移除。
+                  点击添加任意物品（例如 <span className="font-medium text-[#141413]">Equinox Prime 一套</span> 或 <span className="font-medium text-[#141413]">赋能·充沛</span>）并设定白金基准价。
+                  出现低于或等于基准价的在线卖家时，将自动通过 Telegram 推送购买密语，并在卖家下线时静默移除。
                 </p>
+                <button
+                  type="button"
+                  onClick={() => setAddModalOpen(true)}
+                  className="mt-5 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#18181B] px-4 text-[13px] font-medium text-white transition-colors hover:bg-[#2C2C30]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>添加监控物品</span>
+                </button>
               </div>
             ) : (
               watchlist.map((item) => <WatchItemCard key={item.id} item={item} />)
@@ -129,6 +138,11 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      <AddItemModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+      />
 
       <SettingsModal
         open={settingsOpen}

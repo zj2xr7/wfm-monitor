@@ -37,7 +37,7 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<MarketItemSummary[]>([]);
   const [selectedItem, setSelectedItem] = useState<MarketItemSummary | null>(null);
-  const [targetPrice, setTargetPrice] = useState('50');
+  const [targetPrice, setTargetPrice] = useState('');
   const [rankFilter, setRankFilter] = useState<number | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -54,7 +54,7 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
     setQuery('');
     setResults([]);
     setSelectedItem(null);
-    setTargetPrice('50');
+    setTargetPrice('');
     setRankFilter(null);
     setDropdownOpen(false);
     setSearching(false);
@@ -166,8 +166,9 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
       return;
     }
 
-    const parsedPrice = Number(targetPrice);
-    if (!Number.isFinite(parsedPrice) || parsedPrice < 1) {
+    const trimmedPrice = targetPrice.trim();
+    const parsedPrice = Number(trimmedPrice);
+    if (!trimmedPrice || !Number.isFinite(parsedPrice) || parsedPrice < 1) {
       setError('请输入有效的白金基准价（≥ 1）');
       return;
     }
@@ -275,9 +276,8 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
                   setError(null);
                 }}
                 onKeyDown={handleInputKeyDown}
-                placeholder="例如：Equinox Prime 一套、赋能·充沛、盲怒"
                 autoComplete="off"
-                className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] pr-9 pl-10 text-[13.5px] text-[#141413] placeholder:text-[#A8A8A3] transition-colors focus:border-[#141413] focus:bg-white focus:outline-none"
+                className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] pr-9 pl-10 text-[13.5px] text-[#141413] transition-colors focus:border-[#141413] focus:bg-white focus:outline-none"
               />
               {searching ? (
                 <Loader2 className="absolute right-3 h-4 w-4 animate-spin text-[#9B9B96]" />
@@ -393,89 +393,40 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
             </div>
           )}
 
-          {/* 2. Rank Filter (for Mods & Arcanes) */}
-          <div>
-            <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[#5E5E5A]">
-              <Layers className="h-3.5 w-3.5 text-[#8A8A85]" />
-              <span>等级筛选</span>
-              {hasRankOptions && (
-                <span className="ml-1 font-normal text-[#9B9B96]">
-                  · 可点选快捷预设或任意精确等级
-                </span>
-              )}
+          {/* 2. Rank Filter (numeric pills only for Mods & Arcanes) */}
+          {hasRankOptions && (
+            <div>
+              <div className="mb-2 flex items-center gap-1.5 text-[12px] font-medium text-[#5E5E5A]">
+                <Layers className="h-3.5 w-3.5 text-[#8A8A85]" />
+                <span>等级筛选</span>
+              </div>
+
+              <div
+                role="group"
+                aria-label="等级选择"
+                className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] p-2.5"
+              >
+                {Array.from({ length: maxRank + 1 }, (_, r) => {
+                  const active = rankFilter === r;
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setRankFilter(r)}
+                      title={`等级 ${r}`}
+                      className={`inline-flex h-8 min-w-[34px] items-center justify-center rounded-lg border px-2 font-mono text-[12px] tabular-nums transition-colors ${
+                        active
+                          ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                          : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#141413] hover:text-[#141413]'
+                      }`}
+                    >
+                      {r}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-
-            {hasRankOptions ? (
-              <div className="space-y-2 rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] p-3">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setRankFilter(null)}
-                    className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${
-                      rankFilter === null
-                        ? 'border-[#18181B] bg-[#18181B] text-white'
-                        : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#D4D4CF] hover:text-[#141413]'
-                    }`}
-                  >
-                    不限等级
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRankFilter(0)}
-                    className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${
-                      rankFilter === 0
-                        ? 'border-[#18181B] bg-[#18181B] text-white'
-                        : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#D4D4CF] hover:text-[#141413]'
-                    }`}
-                  >
-                    0 级（未升级）
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRankFilter(maxRank)}
-                    className={`inline-flex h-8 items-center rounded-lg border px-2.5 text-[12px] font-medium transition-colors ${
-                      rankFilter === maxRank
-                        ? 'border-[#18181B] bg-[#18181B] text-white'
-                        : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#D4D4CF] hover:text-[#141413]'
-                    }`}
-                  >
-                    满级（R{maxRank}）
-                  </button>
-                </div>
-
-                <div
-                  role="group"
-                  aria-label="精确等级选择"
-                  className="flex flex-wrap items-center gap-1 border-t border-[#ECECE8] pt-2"
-                >
-                  {Array.from({ length: maxRank + 1 }, (_, r) => {
-                    const active = rankFilter === r;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRankFilter(r)}
-                        title={r === maxRank ? `满级 (等级 ${r})` : `等级 ${r}`}
-                        className={`inline-flex h-7 min-w-[30px] items-center justify-center rounded-md border px-1.5 font-mono text-[11.5px] tabular-nums transition-colors ${
-                          active
-                            ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
-                            : 'border-[#EAEAE7] bg-white text-[#6B6B68] hover:border-[#141413] hover:text-[#141413]'
-                        }`}
-                      >
-                        {r}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : (
-              <div className="flex h-10 items-center rounded-xl border border-dashed border-[#E6E6E2] bg-[#FAFAFA] px-3.5 text-[12px] text-[#9B9B96]">
-                {selectedItem
-                  ? '该物品无等级区分，将监控所有符合价格的在线卖单'
-                  : '选中 Mod 或赋能后，将在此展开 0 级 / 满级 / 指定等级选项'}
-              </div>
-            )}
-          </div>
+          )}
 
           {/* 3. Target Price */}
           <div>
@@ -483,7 +434,7 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
               htmlFor="target-price-input"
               className="mb-1.5 block text-[12px] font-medium text-[#5E5E5A]"
             >
-              价格基准（低于或等于该白金数时通知）
+              价格基准（≤ 白金）
             </label>
             <div className="relative">
               <input
@@ -494,6 +445,8 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
                 step={1}
                 value={targetPrice}
                 onChange={(e) => setTargetPrice(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                onClick={(e) => e.currentTarget.select()}
                 className="h-10 w-full rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] pr-10 pl-3.5 font-mono text-[14px] tabular-nums text-[#141413] transition-colors focus:border-[#141413] focus:bg-white focus:outline-none"
               />
               <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 font-mono text-[12px] text-[#9B9B96]">

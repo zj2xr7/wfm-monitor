@@ -285,6 +285,8 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                 max={100000}
                 value={priceDraft}
                 onChange={(e) => setPriceDraft(e.target.value)}
+                onFocus={(e) => e.currentTarget.select()}
+                onClick={(e) => e.currentTarget.select()}
                 onBlur={() => void handleSavePrice()}
                 autoFocus
                 className="h-8 w-20 rounded-lg border border-[#141413] bg-white px-2 font-mono text-[13px] tabular-nums text-[#141413] focus:outline-none"

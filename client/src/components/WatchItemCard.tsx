@@ -211,17 +211,17 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
               </button>
 
               {rankMenuOpen && item.maxRank !== undefined && (
-                <div className="absolute right-0 z-30 mt-1.5 w-52 rounded-xl border border-[#EAEAE7] bg-white p-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+                <div className="absolute right-0 z-30 mt-1.5 w-[224px] rounded-xl border border-[#EAEAE7] bg-white p-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
                   <div className="mb-2 text-[11px] font-medium text-[#8A8A85]">
                     切换监控等级（0–{item.maxRank}）
                   </div>
-                  <div className="flex flex-wrap gap-1">
+                  <div className="grid grid-cols-6 gap-1">
                     {Array.from({ length: item.maxRank + 1 }, (_, r) => (
                       <button
                         key={r}
                         type="button"
                         onClick={() => void handleSelectRank(r)}
-                        className={`inline-flex h-7 min-w-[28px] items-center justify-center rounded-md border px-1.5 font-mono text-[11.5px] tabular-nums transition-colors ${
+                        className={`inline-flex h-7 items-center justify-center rounded-md border font-mono text-[11.5px] tabular-nums transition-colors ${
                           item.rankFilter === r
                             ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
                             : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#141413] hover:text-[#141413]'

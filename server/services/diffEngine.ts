@@ -225,7 +225,7 @@ export interface FormattedTelegramPayload {
 }
 
 export function formatTelegramMessage(
-  item: Pick<WatchedItem, 'zhName' | 'enName' | 'targetPrice' | 'rankFilter'>,
+  item: Pick<WatchedItem, 'zhName' | 'enName' | 'targetPrice' | 'rankFilter' | 'maxRank'>,
   diff: SellerDiffResult,
   now: Date = new Date(),
 ): FormattedTelegramPayload {
@@ -233,10 +233,16 @@ export function formatTelegramMessage(
     item.zhName && item.zhName !== item.enName
       ? `${item.zhName} (${item.enName})`
       : item.enName;
-  const rankTag =
-    item.rankFilter !== null && item.rankFilter !== undefined
-      ? ` · 等级 ${item.rankFilter}`
-      : '';
+  let rankTag = '';
+  if (item.rankFilter !== null && item.rankFilter !== undefined) {
+    if (item.maxRank !== undefined && item.rankFilter === item.maxRank) {
+      rankTag = ` · 满级 R${item.rankFilter}`;
+    } else if (item.rankFilter === 0) {
+      rankTag = ' · 0 级（未升级）';
+    } else {
+      rankTag = ` · 等级 ${item.rankFilter}`;
+    }
+  }
   const timeStr = formatTime(now);
 
   const sellers = diff.currentSellers;

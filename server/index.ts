@@ -117,6 +117,16 @@ async function bootstrap() {
         res.status(400).json({ error: '等级筛选格式无效' });
         return;
       }
+      if (
+        cleanRank !== null &&
+        catalogItem.maxRank !== undefined &&
+        cleanRank > catalogItem.maxRank
+      ) {
+        res.status(400).json({
+          error: `等级不能超过该物品最高等级 (${catalogItem.maxRank})`,
+        });
+        return;
+      }
 
       const state = store.getState();
       const duplicate = state.watchlist.find(
@@ -205,8 +215,31 @@ async function bootstrap() {
         res.status(400).json({ error: '等级筛选格式无效' });
         return;
       }
+      if (
+        cleanRank !== null &&
+        item.maxRank !== undefined &&
+        cleanRank > item.maxRank
+      ) {
+        res.status(400).json({
+          error: `等级不能超过该物品最高等级 (${item.maxRank})`,
+        });
+        return;
+      }
       if (cleanRank !== item.rankFilter) {
+        const conflict = state.watchlist.find(
+          (w) => w.id !== item.id && w.slug === item.slug && w.rankFilter === cleanRank,
+        );
+        if (conflict) {
+          res.status(409).json({
+            error: `该物品${cleanRank !== null ? `（等级 ${cleanRank}）` : '（不限等级）'}已在监控列表中`,
+          });
+          return;
+        }
         item.rankFilter = cleanRank;
+        // Switching rank starts a clean Telegram notification stream for the new tier
+        item.lastTelegramMessageId = null;
+        item.lastNotifiedSellers = [];
+        item.matchingSellers = [];
         shouldRecheck = true;
       }
     }

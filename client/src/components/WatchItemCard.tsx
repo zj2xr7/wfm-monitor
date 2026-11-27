@@ -1,14 +1,16 @@
 import {
   Check,
+  ChevronDown,
   Copy,
   ExternalLink,
+  Layers,
   Pause,
   Pencil,
   Play,
   RefreshCw,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { WatchedItem } from '../../../shared/types';
 import { api } from '../api';
 
@@ -22,14 +24,37 @@ function formatRelativeTime(iso: string | null): string {
   return date.toLocaleTimeString('zh-CN', { hour12: false });
 }
 
+function formatRankBadge(rankFilter: number | null, maxRank?: number): string {
+  if (rankFilter === null) return '不限等级';
+  if (typeof maxRank === 'number' && rankFilter === maxRank) return `满级 R${rankFilter}`;
+  if (rankFilter === 0) return '0 级';
+  return `R${rankFilter}`;
+}
+
 export function WatchItemCard({ item }: WatchItemCardProps) {
   const [editingPrice, setEditingPrice] = useState(false);
   const [priceDraft, setPriceDraft] = useState(String(item.targetPrice));
+  const [rankMenuOpen, setRankMenuOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const rankMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!rankMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (rankMenuRef.current && !rankMenuRef.current.contains(e.target as Node)) {
+        setRankMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [rankMenuOpen]);
+
   const hasMatches = item.matchingSellers.length > 0;
+  const hasRankOptions = typeof item.maxRank === 'number' && item.maxRank > 0;
 
   const handleSavePrice = async () => {
     const parsed = Number(priceDraft);
@@ -39,11 +64,28 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
       return;
     }
     setBusy(true);
+    setActionError(null);
     try {
       await api.updateWatchItem(item.id, { targetPrice: Math.round(parsed) });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '修改基准价失败');
     } finally {
       setBusy(false);
       setEditingPrice(false);
+    }
+  };
+
+  const handleSelectRank = async (nextRank: number | null) => {
+    setRankMenuOpen(false);
+    if (nextRank === item.rankFilter) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await api.updateWatchItem(item.id, { rankFilter: nextRank });
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : '修改等级筛选失败');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -82,7 +124,6 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
         setCopiedId((prev) => (prev === offerId ? null : prev));
       }, 1800);
     } catch {
-      // Fallback for non-HTTPS contexts
       const textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.style.position = 'fixed';
@@ -109,30 +150,30 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
           : 'border-[#EAEAE7] shadow-[0_1px_2px_rgba(0,0,0,0.015)]'
       } ${!item.enabled ? 'opacity-65' : ''}`}
     >
-      {/* Card Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F1F1EE] p-4 sm:px-5">
+      {/* Card Header: vertically centered across icon, title text, and action controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F1EE] px-4 py-3.5 sm:px-5">
         <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EAEAE7] bg-[#FAFAFA]">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] p-1.5">
             {item.thumb ? (
               <img
                 src={item.thumb}
                 alt={item.zhName}
-                className="h-8 w-8 object-contain"
+                className="block max-h-full max-w-full object-contain"
                 loading="lazy"
               />
             ) : (
-              <span className="text-[11px] font-medium text-[#9B9B96]">WF</span>
+              <span className="text-[11px] font-medium leading-none text-[#9B9B96]">WF</span>
             )}
           </div>
 
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-[15px] font-semibold tracking-tight text-[#141413]">
+            <div className="flex items-center gap-1.5">
+              <h2 className="truncate text-[15px] font-semibold leading-snug tracking-tight text-[#141413]">
                 {item.zhName}
               </h2>
-              {item.rankFilter !== null && (
-                <span className="rounded-md border border-[#EAEAE7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[11px] text-[#5E5E5A]">
-                  R{item.rankFilter}
+              {hasRankOptions && (
+                <span className="inline-flex shrink-0 items-center rounded-md border border-[#EAEAE7] bg-[#FAFAFA] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[#5E5E5A]">
+                  {formatRankBadge(item.rankFilter, item.maxRank)}
                 </span>
               )}
               <a
@@ -140,12 +181,12 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                 target="_blank"
                 rel="noreferrer"
                 title="在 warframe.market 打开"
-                className="text-[#A8A8A3] transition-colors hover:text-[#141413]"
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[#A8A8A3] transition-colors hover:bg-[#F5F5F3] hover:text-[#141413]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
-            <p className="mt-0.5 truncate text-[12px] text-[#9B9B96]">
+            <p className="mt-0.5 truncate text-[12px] leading-snug text-[#9B9B96]">
               {item.enName}
               {' · '}
               更新 {formatRelativeTime(item.lastCheckedAt)}
@@ -153,15 +194,90 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
           </div>
         </div>
 
-        {/* Benchmark & Action Controls */}
-        <div className="flex items-center gap-2">
+        {/* Benchmark, inline rank switcher, and action icons (uniform 32px height, centered with left text) */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {hasRankOptions && (
+            <div ref={rankMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setRankMenuOpen((prev) => !prev)}
+                disabled={busy}
+                title="切换监控等级"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EAEAE7] bg-[#FAFAFA] px-2.5 text-[12px] leading-none text-[#141413] transition-colors hover:border-[#141413] disabled:opacity-40"
+              >
+                <Layers className="h-3.5 w-3.5 text-[#7A7A75]" />
+                <span className="font-mono">{formatRankBadge(item.rankFilter, item.maxRank)}</span>
+                <ChevronDown className="h-3 w-3 text-[#9B9B96]" />
+              </button>
+
+              {rankMenuOpen && item.maxRank !== undefined && (
+                <div className="absolute right-0 z-30 mt-1.5 w-56 rounded-xl border border-[#EAEAE7] bg-white p-2.5 shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+                  <div className="mb-2 text-[11px] font-medium text-[#8A8A85]">
+                    切换监控等级（0–{item.maxRank}）
+                  </div>
+                  <div className="mb-2 flex flex-wrap gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectRank(null)}
+                      className={`inline-flex h-7 items-center rounded-md border px-2 text-[11.5px] transition-colors ${
+                        item.rankFilter === null
+                          ? 'border-[#18181B] bg-[#18181B] text-white'
+                          : 'border-[#EAEAE7] bg-[#FAFAFA] text-[#5E5E5A] hover:border-[#141413]'
+                      }`}
+                    >
+                      不限
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectRank(0)}
+                      className={`inline-flex h-7 items-center rounded-md border px-2 text-[11.5px] transition-colors ${
+                        item.rankFilter === 0
+                          ? 'border-[#18181B] bg-[#18181B] text-white'
+                          : 'border-[#EAEAE7] bg-[#FAFAFA] text-[#5E5E5A] hover:border-[#141413]'
+                      }`}
+                    >
+                      0 级
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectRank(item.maxRank!)}
+                      className={`inline-flex h-7 items-center rounded-md border px-2 text-[11.5px] transition-colors ${
+                        item.rankFilter === item.maxRank
+                          ? 'border-[#18181B] bg-[#18181B] text-white'
+                          : 'border-[#EAEAE7] bg-[#FAFAFA] text-[#5E5E5A] hover:border-[#141413]'
+                      }`}
+                    >
+                      满级 R{item.maxRank}
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-1 border-t border-[#F1F1EE] pt-2">
+                    {Array.from({ length: item.maxRank + 1 }, (_, r) => (
+                      <button
+                        key={r}
+                        type="button"
+                        onClick={() => void handleSelectRank(r)}
+                        className={`inline-flex h-6 min-w-[26px] items-center justify-center rounded border px-1 font-mono text-[11px] tabular-nums transition-colors ${
+                          item.rankFilter === r
+                            ? 'border-[#18181B] bg-[#18181B] font-semibold text-white'
+                            : 'border-[#EAEAE7] bg-white text-[#5E5E5A] hover:border-[#141413] hover:text-[#141413]'
+                        }`}
+                      >
+                        {r}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {editingPrice ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 void handleSavePrice();
               }}
-              className="flex items-center gap-1"
+              className="flex items-center"
             >
               <input
                 type="number"
@@ -171,7 +287,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                 onChange={(e) => setPriceDraft(e.target.value)}
                 onBlur={() => void handleSavePrice()}
                 autoFocus
-                className="w-20 rounded-lg border border-[#141413] bg-white px-2 py-1 font-mono text-[13px] tabular-nums text-[#141413] focus:outline-none"
+                className="h-8 w-20 rounded-lg border border-[#141413] bg-white px-2 font-mono text-[13px] tabular-nums text-[#141413] focus:outline-none"
               />
             </form>
           ) : (
@@ -182,7 +298,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                 setEditingPrice(true);
               }}
               title="点击修改价格基准"
-              className="group inline-flex items-center gap-1.5 rounded-lg border border-[#EAEAE7] bg-[#FAFAFA] px-2.5 py-1 font-mono text-[12px] tabular-nums text-[#141413] transition-colors hover:border-[#141413]"
+              className="group inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#EAEAE7] bg-[#FAFAFA] px-2.5 font-mono text-[12px] leading-none tabular-nums text-[#141413] transition-colors hover:border-[#141413]"
             >
               <span>≤ {item.targetPrice} pt</span>
               <Pencil className="h-3 w-3 text-[#9B9B96] transition-colors group-hover:text-[#141413]" />
@@ -194,7 +310,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
             onClick={handleCheckNow}
             disabled={checking || busy}
             title="立即检查该物品"
-            className="rounded-lg border border-[#EAEAE7] p-1.5 text-[#5E5E5A] transition-colors hover:border-[#D4D4CF] hover:bg-[#FAFAFA] hover:text-[#141413] disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#EAEAE7] text-[#5E5E5A] transition-colors hover:border-[#D4D4CF] hover:bg-[#FAFAFA] hover:text-[#141413] disabled:opacity-40"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
           </button>
@@ -204,7 +320,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
             onClick={handleToggleEnabled}
             disabled={busy}
             title={item.enabled ? '暂停监控' : '恢复监控'}
-            className="rounded-lg border border-[#EAEAE7] p-1.5 text-[#5E5E5A] transition-colors hover:border-[#D4D4CF] hover:bg-[#FAFAFA] hover:text-[#141413] disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#EAEAE7] text-[#5E5E5A] transition-colors hover:border-[#D4D4CF] hover:bg-[#FAFAFA] hover:text-[#141413] disabled:opacity-40"
           >
             {item.enabled ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           </button>
@@ -214,7 +330,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
             onClick={handleDelete}
             disabled={busy}
             title="移除监控"
-            className="rounded-lg border border-[#EAEAE7] p-1.5 text-[#9B9B96] transition-colors hover:border-red-200 hover:bg-red-50/50 hover:text-red-600 disabled:opacity-40"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#EAEAE7] text-[#9B9B96] transition-colors hover:border-red-200 hover:bg-red-50/50 hover:text-red-600 disabled:opacity-40"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -223,9 +339,9 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
 
       {/* Body */}
       <div className="p-4 sm:px-5">
-        {item.lastError && (
+        {(item.lastError || actionError) && (
           <div className="mb-3 rounded-lg border border-red-200/80 bg-red-50/40 px-3 py-2 text-[12px] text-red-700">
-            {item.lastError}
+            {actionError || item.lastError}
           </div>
         )}
 
@@ -284,7 +400,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                       <span className="text-[13px] font-semibold text-[#141413]">
                         {seller.ingameName}
                       </span>
-                      <span className="rounded bg-[#F5F5F3] px-1.5 py-0.5 text-[11px] text-[#5E5E5A]">
+                      <span className="rounded bg-[#F5F5F3] px-1.5 py-0.5 text-[11px] leading-none text-[#5E5E5A]">
                         {seller.status === 'ingame' ? '游戏内' : '网页在线'}
                       </span>
                       <span className="font-mono text-[11px] uppercase text-[#9B9B96]">
@@ -294,24 +410,25 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                         ×{seller.quantity}
                       </span>
                       {typeof seller.rank === 'number' && (
-                        <span className="font-mono text-[11px] text-[#9B9B96]">
+                        <span className="rounded bg-[#F5F5F3] px-1.5 py-0.5 font-mono text-[11px] leading-none text-[#5E5E5A]">
                           R{seller.rank}
                         </span>
                       )}
                       {seller.isNew && (
-                        <span className="rounded bg-[#18181B] px-1.5 py-0.5 text-[10px] font-medium text-white">
+                        <span className="rounded bg-[#18181B] px-1.5 py-0.5 text-[10px] font-medium leading-none text-white">
                           新
                         </span>
                       )}
                       {seller.priceDropped && (
-                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium text-emerald-700">
+                        <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-none text-emerald-700">
                           降价 {seller.previousPlatinum}→{seller.platinum}
                         </span>
                       )}
                     </div>
 
                     <span className="font-mono text-[15px] font-semibold tabular-nums text-[#141413]">
-                      {seller.platinum} <span className="text-[12px] font-normal text-[#8A8A85]">pt</span>
+                      {seller.platinum}{' '}
+                      <span className="text-[12px] font-normal text-[#8A8A85]">pt</span>
                     </span>
                   </div>
 
@@ -323,7 +440,7 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                     <button
                       type="button"
                       onClick={() => void handleCopyWhisper(seller.orderId, seller.whisperMessage)}
-                      className={`inline-flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors ${
+                      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md border px-2 text-[11px] font-medium leading-none transition-colors ${
                         copied
                           ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
                           : 'border-[#EAEAE7] bg-white text-[#141413] hover:border-[#141413]'
@@ -332,12 +449,12 @@ export function WatchItemCard({ item }: WatchItemCardProps) {
                       {copied ? (
                         <>
                           <Check className="h-3 w-3" />
-                          已复制
+                          <span>已复制</span>
                         </>
                       ) : (
                         <>
                           <Copy className="h-3 w-3" />
-                          复制密语
+                          <span>复制密语</span>
                         </>
                       )}
                     </button>

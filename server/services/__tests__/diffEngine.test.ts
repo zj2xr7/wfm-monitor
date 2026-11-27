@@ -232,4 +232,36 @@ describe('selectQualifyingSellers & diffSellers state machine', () => {
     const diff = diffSellers(prev, next, true);
     expect(diff.action).toBe('noop');
   });
+
+  it('strictly filters mod/arcane orders by rankFilter and formats max-rank Telegram title', () => {
+    const arcaneR5 = {
+      zhName: '赋能·充沛',
+      enName: 'Arcane Energize',
+      targetPrice: 130,
+      rankFilter: 5,
+      maxRank: 5,
+    };
+
+    const orders = [
+      makeOrder({ userId: 'r0-user', ingameName: 'UnrankedSeller', platinum: 10, rank: 0 }),
+      makeOrder({ userId: 'r3-user', ingameName: 'MidRankSeller', platinum: 60, rank: 3 }),
+      makeOrder({ userId: 'r5-cheap', ingameName: 'MaxRankDeal', platinum: 120, rank: 5 }),
+      makeOrder({ userId: 'r5-high', ingameName: 'MaxRankExpensive', platinum: 160, rank: 5 }),
+    ];
+
+    const selection = selectQualifyingSellers(orders, arcaneR5, settings);
+    expect(selection.lowestMarketPrice).toBe(120);
+    expect(selection.totalOnlineSellers).toBe(2);
+    expect(selection.qualifyingSellers).toHaveLength(1);
+    expect(selection.qualifyingSellers[0].ingameName).toBe('MaxRankDeal');
+    expect(selection.qualifyingSellers[0].whisperMessage).toBe(
+      '/w MaxRankDeal Hi! I want to buy: "Arcane Energize" (rank 5) for 120 platinum. (warframe.market)',
+    );
+
+    const diff = diffSellers([], selection.qualifyingSellers, false);
+    const formatted = formatTelegramMessage(arcaneR5, diff);
+    expect(formatted.html).toContain('满级 R5');
+    expect(formatted.html).toContain('(rank 5)');
+    expect(formatted.html).not.toContain('UnrankedSeller');
+  });
 });

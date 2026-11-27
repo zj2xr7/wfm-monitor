@@ -44,7 +44,18 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
     setFeedback(null);
   }, [open, settings]);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
+
   if (!open) return null;
+
+  const tgReady = Boolean(settings?.hasTelegramBotToken && settings?.telegramChatId);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -96,6 +107,9 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4 backdrop-blur-[2px]"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -104,7 +118,12 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
       <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-[#EAEAE7] bg-white shadow-[0_24px_64px_rgba(0,0,0,0.10)]">
         <div className="flex items-center justify-between border-b border-[#F1F1EE] px-6 py-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-[#141413]">监控与 Telegram 设置</h2>
+            <h2
+              id="settings-modal-title"
+              className="text-[15px] font-semibold text-[#141413]"
+            >
+              监控与 Telegram 设置
+            </h2>
             <p className="mt-0.5 text-[12px] text-[#9B9B96]">
               配置仅保存在本地 data/state.json（已加入 .gitignore）
             </p>
@@ -113,7 +132,7 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
             type="button"
             onClick={onClose}
             aria-label="关闭设置"
-            className="rounded-lg p-1.5 text-[#8A8A85] transition-colors hover:bg-[#F5F5F3] hover:text-[#141413]"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#8A8A85] transition-colors hover:bg-[#F5F5F3] hover:text-[#141413]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -122,9 +141,19 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
         <form onSubmit={handleSave} className="max-h-[80vh] space-y-5 overflow-y-auto px-6 py-5">
           {/* Telegram Section */}
           <div className="space-y-3.5">
-            <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#8A8A85]">
-              Telegram 通知通道
-            </h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-[12px] font-semibold uppercase tracking-wider text-[#8A8A85]">
+                Telegram 通知通道
+              </h3>
+              <span className="inline-flex items-center gap-1.5 text-[11.5px] text-[#8A8A85]">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    tgReady ? 'bg-emerald-500' : 'border border-[#B8B8B2] bg-transparent'
+                  }`}
+                />
+                {tgReady ? '已就绪' : '待配置'}
+              </span>
+            </div>
 
             <div>
               <label className="mb-1.5 block text-[12px] font-medium text-[#5E5E5A]">
@@ -174,22 +203,6 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
                   className="w-full rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] px-3 py-2 font-mono text-[13px] text-[#141413] placeholder:font-sans placeholder:text-[#A8A8A3] focus:border-[#141413] focus:bg-white focus:outline-none"
                 />
               </div>
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={handleTestTelegram}
-                disabled={testing}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#EAEAE7] bg-white px-3 py-1.5 text-[12px] font-medium text-[#141413] transition-colors hover:border-[#141413] disabled:opacity-50"
-              >
-                {testing ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Send className="h-3.5 w-3.5" />
-                )}
-                发送测试通知
-              </button>
             </div>
           </div>
 
@@ -293,22 +306,39 @@ export function SettingsModal({ open, settings, onClose }: SettingsModalProps) {
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 border-t border-[#F1F1EE] pt-4">
+          {/* Balanced Footer: Test notification left, Cancel & Save right */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F1F1EE] pt-4">
             <button
               type="button"
-              onClick={onClose}
-              className="rounded-xl border border-[#EAEAE7] bg-white px-4 py-2 text-[13px] font-medium text-[#5E5E5A] transition-colors hover:bg-[#FAFAFA] hover:text-[#141413]"
+              onClick={handleTestTelegram}
+              disabled={testing}
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#EAEAE7] bg-[#FAFAFA] px-3.5 text-[12.5px] font-medium text-[#5E5E5A] transition-colors hover:border-[#D4D4CF] hover:bg-white hover:text-[#141413] disabled:opacity-50"
             >
-              取消
+              {testing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              <span>发送测试通知</span>
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#18181B] px-5 py-2 text-[13px] font-medium text-white transition-colors hover:bg-[#2C2C30] disabled:opacity-50"
-            >
-              {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              保存设置
-            </button>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="inline-flex h-9 items-center rounded-xl border border-[#EAEAE7] bg-white px-4 text-[13px] font-medium text-[#5E5E5A] transition-colors hover:bg-[#FAFAFA] hover:text-[#141413]"
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#18181B] px-5 text-[13px] font-medium text-white transition-colors hover:bg-[#2C2C30] disabled:opacity-50"
+              >
+                {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>保存设置</span>
+              </button>
+            </div>
           </div>
         </form>
       </div>

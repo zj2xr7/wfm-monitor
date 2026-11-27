@@ -1,4 +1,4 @@
-import { Layers, Loader2, Plus, Search, X } from 'lucide-react';
+import { ExternalLink, Layers, Loader2, Plus, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { MarketItemSummary } from '../../../shared/types';
 import { api } from '../api';
@@ -383,13 +383,24 @@ export function AddItemModal({ open, onClose, onAdded }: AddItemModalProps) {
                   </p>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={clearSelection}
-                className="shrink-0 rounded-lg px-2 py-1 text-[12px] text-[#7A7A75] transition-colors hover:bg-white hover:text-[#141413]"
-              >
-                更换
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                <a
+                  href={`https://warframe.market/zh-hans/items/${selectedItem.slug}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="在 warframe.market 查看当前市价"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#7A7A75] transition-colors hover:bg-white hover:text-[#141413]"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  className="rounded-lg px-2 py-1 text-[12px] text-[#7A7A75] transition-colors hover:bg-white hover:text-[#141413]"
+                >
+                  更换
+                </button>
+              </div>
             </div>
           )}
 

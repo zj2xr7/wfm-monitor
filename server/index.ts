@@ -10,6 +10,7 @@ import { StateStore, toPublicSettings } from './services/store.js';
 import { TelegramClient } from './services/telegramClient.js';
 import { WfmClient } from './services/wfmClient.js';
 
+const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 3001);
 const VALID_PLATFORMS = new Set<PlatformType>(['pc', 'ps4', 'xbox', 'switch', 'mobile']);
 const VALID_STATUSES = new Set<SellerStatus>(['ingame', 'online']);
@@ -53,6 +54,7 @@ async function bootstrap() {
     res.setHeader('Content-Type', 'text/event-stream');
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
     monitor.registerSseClient(res);
   });
@@ -432,8 +434,8 @@ async function bootstrap() {
 
   monitor.start();
 
-  const server = app.listen(PORT, '127.0.0.1', () => {
-    console.log(`[server] Warframe.market 素白监控服务已启动: http://127.0.0.1:${PORT}`);
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`[server] Warframe.market 素白监控服务已启动: http://${HOST}:${PORT}`);
   });
 
   const shutdown = () => {

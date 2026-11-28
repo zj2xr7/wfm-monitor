@@ -1,0 +1,28 @@
+services:
+  wfm-monitor:
+    build: .
+    image: wfm-monitor:latest
+    container_name: wfm-monitor
+    restart: unless-stopped
+    ports:
+      - "${PORT:-3001}:3001"
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "3001"
+      TZ: "${TZ:-Asia/Shanghai}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      TELEGRAM_PROXY_URL: "${TELEGRAM_PROXY_URL:-}"
+    volumes:
+      # 默认使用命名卷持久化监控列表、设置与物品缓存（自动匹配容器内非 root 用户权限）
+      - wfm_data:/app/data
+      # 如需直接挂载宿主机目录，可先执行 `mkdir -p data && chown -R 1000:1000 data` 后改用下方配置：
+      # - ./data:/app/data
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  wfm_data:

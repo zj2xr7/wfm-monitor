@@ -1,0 +1,14 @@
+node_modules
+dist
+data
+.git
+.gitignore
+.env
+.env.*
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+README.md
+vitest.config.ts
+server/**/__tests__
